@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>かざして読み込む</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111; color: #eee; font-family: -apple-system, "Hiragino Sans", "Meiryo", sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 12px; padding-bottom: env(safe-area-inset-bottom, 12px); }
+  h1 { font-size: 16px; margin: 4px 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  h1 button { background: none; border: 0; color: #9ab; font-size: 14px; }
+  .modes { display: flex; gap: 8px; margin-bottom: 10px; }
+  .modes button { flex: 1; padding: 12px; border: 2px solid #345; border-radius: 10px; background: #1b2430; color: #cde; font-size: 16px; font-weight: bold; }
+  .modes button.on { background: #2B4C9B; border-color: #6c8fe0; color: #fff; }
+  .modes button.on.watch { background: #7a5c2e; border-color: #c9a15e; }
+  .cam { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 3 / 4; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .guide { position: absolute; inset: 14% 16%; border: 2px dashed rgba(255,255,255,.55); border-radius: 12px; pointer-events: none; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .flash.on { opacity: .7; transition: none; }
+  .start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .start button { padding: 16px 28px; font-size: 18px; border-radius: 12px; border: 0; background: #2B4C9B; color: #fff; }
+  .shot { width: 100%; margin-top: 12px; padding: 18px; font-size: 20px; font-weight: bold; border: 0; border-radius: 14px; background: #2e8b57; color: #fff; }
+  .shot:disabled { background: #456; color: #9ab; }
+  .msg { margin-top: 12px; min-height: 48px; padding: 10px 12px; border-radius: 10px; background: #1b2430; font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
+  .msg.ok { background: #173a28; }
+  .msg.err { background: #4a2020; }
+  .line { display: inline-block; margin-top: 8px; padding: 10px 16px; border-radius: 10px; background: #06c755; color: #fff; text-decoration: none; font-weight: bold; }
+  .set { display: none; margin-top: 12px; padding: 12px; background: #1b2430; border-radius: 10px; font-size: 14px; }
+  .set.on { display: block; }
+  .set input { width: 100%; padding: 10px; margin: 8px 0; border-radius: 8px; border: 1px solid #456; background: #0d131b; color: #eee; font-size: 14px; }
+  .set button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2B4C9B; color: #fff; font-size: 14px; }
+  .note { margin-top: 14px; font-size: 12px; color: #889; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span>かざして読み込む</span><button id="gear" type="button">設定</button></h1>
+
+  <div class="modes">
+    <button id="m-card" type="button" class="on">ポケカ</button>
+    <button id="m-watch" type="button" class="watch">腕時計</button>
+  </div>
+
+  <div class="cam">
+    <video id="v" playsinline muted autoplay></video>
+    <div class="guide"></div>
+    <div class="flash" id="flash"></div>
+    <div class="start" id="start"><button id="startBtn" type="button">カメラを開始</button></div>
+  </div>
+
+  <button class="shot" id="shot" type="button" disabled>読み取る</button>
+  <div class="msg" id="msg">カードや時計を枠に合わせて、「読み取る」を押してください。</div>
+
+  <div class="set" id="set">
+    <div>LINEで「画面」と送ると返ってくるURLを、ここに貼り付けます。</div>
+    <input id="url" type="text" placeholder="https://script.google.com/macros/s/.../exec?key=...">
+    <button id="save" type="button">保存</button>
+    <div id="saved" style="margin-top:8px;color:#9ab"></div>
+  </div>
+
+  <div class="note">
+    映像の1コマを取り込むだけなので、シャッター音は鳴りません。撮影を禁止している店では、使えません。<br>
+    読み取った結果は、LINEに届きます。続きは、LINEで操作します。
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $('v'), shot = $('shot'), msg = $('msg');
+  var stream = null, busy = false;
+  var mode = 'card', execUrl = '', key = '';
+
+  function load() {
+    try {
+      execUrl = localStorage.getItem('cs_url') || '';
+      key = localStorage.getItem('cs_key') || '';
+      mode = localStorage.getItem('cs_mode') || 'card';
+    } catch (e) {}
+    setMode(mode, true);
+    showSaved();
+    if (!execUrl || !key) $('set').classList.add('on');
+  }
+  function showSaved() {
+    $('saved').textContent = (execUrl && key) ? '保存済みです。' : 'まだ設定されていません。';
+  }
+  function setMode(m, silent) {
+    mode = m === 'watch' ? 'watch' : 'card';
+    $('m-card').className = mode === 'card' ? 'on' : '';
+    $('m-watch').className = 'watch' + (mode === 'watch' ? ' on' : '');
+    if (!silent) { try { localStorage.setItem('cs_mode', mode); } catch (e) {} }
+  }
+  function say(text, cls, html) {
+    msg.className = 'msg' + (cls ? ' ' + cls : '');
+    if (html) msg.innerHTML = text; else msg.textContent = text;
+  }
+
+  $('m-card').addEventListener('click', function () { setMode('card'); });
+  $('m-watch').addEventListener('click', function () { setMode('watch'); });
+  $('gear').addEventListener('click', function () { $('set').classList.toggle('on'); });
+
+  $('save').addEventListener('click', function () {
+    var raw = $('url').value.trim();
+    try {
+      var u = new URL(raw);
+      var k = u.searchParams.get('key');
+      if (u.hostname.indexOf('script.google.com') < 0 || !k) throw new Error('bad');
+      execUrl = u.origin + u.pathname;
+      key = k;
+      try { localStorage.setItem('cs_url', execUrl); localStorage.setItem('cs_key', key); } catch (e) {}
+      $('url').value = '';
+      showSaved();
+      $('set').classList.remove('on');
+      say('設定を保存しました。', 'ok');
+    } catch (e) {
+      say('URLが正しくありません。LINEの「画面」で返るURLを、そのまま貼り付けてください。', 'err');
+    }
+  });
+
+  $('startBtn').addEventListener('click', function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      say('このブラウザではカメラを使えません。SafariかChromeで開いてください。', 'err');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      video.play();
+      $('start').style.display = 'none';
+      shot.disabled = false;
+    }).catch(function () {
+      say('カメラを使えませんでした。ブラウザのカメラの許可を確認してください。LINEの中のブラウザではなく、SafariかChromeで開いてください。', 'err');
+    });
+  });
+
+  shot.addEventListener('click', function () {
+    if (busy) return;
+    if (!execUrl || !key) { $('set').classList.add('on'); say('先に、設定でURLを保存してください。', 'err'); return; }
+    if (!video.videoWidth) { say('カメラの映像がまだ出ていません。', 'err'); return; }
+    busy = true; shot.disabled = true;
+
+    var vw = video.videoWidth, vh = video.videoHeight;
+    var scale = Math.min(1, 1600 / Math.max(vw, vh));
+    var c = document.createElement('canvas');
+    c.width = Math.round(vw * scale); c.height = Math.round(vh * scale);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    var b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+    var f = $('flash'); f.classList.add('on');
+    setTimeout(function () { f.classList.remove('on'); }, 80);
+    say('読み取り中です。数秒お待ちください...');
+
+    fetch(execUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ cam: 1, key: key, mode: mode, image: b64 })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) {
+        var safe = String(j.name || '').replace(/[&<>"']/g, function (ch) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+        say('LINEに送りました。' + (safe ? '\n読み取り: ' + safe : '') +
+          '\n<a class="line" href="https://line.me/R/">LINEを開く</a>', 'ok', true);
+      } else {
+        say('うまくいきませんでした。' + (j && j.error ? '\n' + j.error : ''), 'err');
+      }
+    }).catch(function () {
+      say('通信に失敗しました。設定のURLと、通信の状態を確認してください。', 'err');
+    }).then(function () {
+      busy = false; shot.disabled = false;
+    });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
