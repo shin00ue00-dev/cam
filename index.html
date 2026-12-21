@@ -147,11 +147,11 @@
     busy = true; shot.disabled = true;
 
     var vw = video.videoWidth, vh = video.videoHeight;
-    var scale = Math.min(1, 1600 / Math.max(vw, vh));
+    var scale = Math.min(1, 1280 / Math.max(vw, vh));
     var c = document.createElement('canvas');
     c.width = Math.round(vw * scale); c.height = Math.round(vh * scale);
     c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-    var b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    var b64 = c.toDataURL('image/jpeg', 0.8).split(',')[1];
 
     var f = $('flash'); f.classList.add('on');
     setTimeout(function () { f.classList.remove('on'); }, 80);
