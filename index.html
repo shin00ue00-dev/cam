@@ -145,6 +145,7 @@
     if (!execUrl || !key) { $('set').classList.add('on'); say('先に、設定でURLを保存してください。', 'err'); return; }
     if (!video.videoWidth) { say('カメラの映像がまだ出ていません。', 'err'); return; }
     busy = true; shot.disabled = true;
+    var t0 = Date.now();
 
     var vw = video.videoWidth, vh = video.videoHeight;
     var scale = Math.min(1, 1280 / Math.max(vw, vh));
@@ -166,7 +167,7 @@
         var safe = String(j.name || '').replace(/[&<>"']/g, function (ch) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
         });
-        say('LINEに送りました。' + (safe ? '\n読み取り: ' + safe : '') +
+        say('LINEに送りました。（' + ((Date.now() - t0) / 1000).toFixed(1) + '秒）' + (safe ? '\n読み取り: ' + safe : '') +
           '\n<a class="line" href="https://line.me/R/">LINEを開く</a>', 'ok', true);
       } else {
         say('うまくいきませんでした。' + (j && j.error ? '\n' + j.error : ''), 'err');
