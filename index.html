@@ -16,9 +16,10 @@
          padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
   .top { display: flex; gap: 8px; align-items: center; }
   .modes { flex: 1; display: flex; gap: 8px; }
-  .modes button { flex: 1; padding: 12px 8px; border: 2px solid #345; border-radius: 10px; background: #1b2430; color: #cde; font-size: 16px; font-weight: bold; }
+  .modes button { flex: 1; padding: 12px 4px; border: 2px solid #345; border-radius: 10px; background: #1b2430; color: #cde; font-size: 16px; font-weight: bold; }
   .modes button.on { background: #2B4C9B; border-color: #6c8fe0; color: #fff; }
   .modes button.on.watch { background: #7a5c2e; border-color: #c9a15e; }
+  .modes button.on.appl { background: #1f7a7a; border-color: #5ec4c4; }
   #gear { padding: 12px 14px; border: 2px solid #345; border-radius: 10px; background: #1b2430; color: #cde; font-size: 15px; }
   .cam { position: relative; flex: 1; min-height: 0; background: #000; border-radius: 12px; overflow: hidden; }
   video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -52,6 +53,7 @@
     <div class="modes">
       <button id="m-card" type="button" class="on">ポケカ</button>
       <button id="m-watch" type="button" class="watch">腕時計</button>
+      <button id="m-appl" type="button" class="appl">家電</button>
     </div>
     <button id="gear" type="button">設定</button>
   </div>
@@ -69,7 +71,7 @@
     </div>
   </div>
 
-  <div class="msg" id="msg">カードや時計を枠に合わせて、「読み取る」を押してください。</div>
+  <div class="msg" id="msg">カード・時計・家電を枠に合わせて、「読み取る」を押してください。</div>
   <button class="shot" id="shot" type="button" disabled>読み取る</button>
 </div>
 
@@ -84,7 +86,8 @@
     <div class="note">
       映像の1コマを取り込むだけなので、シャッター音は鳴りません。撮影を禁止している店では、使えません。<br>
       読み取った結果は、LINEに届きます。続きは、LINEで操作します。<br>
-      値札は、枠の中央に、大きく映すと、読み取りやすくなります。
+      値札は、枠の中央に、大きく映すと、読み取りやすくなります。<br>
+      家電は、型番のラベルを、枠いっぱいに映します。値札も一緒に映ると、そのまま判定します。
     </div>
   </div>
 </div>
@@ -153,9 +156,10 @@
     $('saved').textContent = (execUrl && key) ? '保存済みです。' : 'まだ設定されていません。';
   }
   function setMode(m, silent) {
-    mode = m === 'watch' ? 'watch' : 'card';
+    mode = m === 'watch' ? 'watch' : (m === 'appliance' ? 'appliance' : 'card');
     $('m-card').className = mode === 'card' ? 'on' : '';
     $('m-watch').className = 'watch' + (mode === 'watch' ? ' on' : '');
+    $('m-appl').className = 'appl' + (mode === 'appliance' ? ' on' : '');
     if (!silent) { try { localStorage.setItem('cs_mode', mode); } catch (e) {} }
   }
   function say(text, cls, html) {
@@ -165,6 +169,7 @@
 
   $('m-card').addEventListener('click', function () { setMode('card'); });
   $('m-watch').addEventListener('click', function () { setMode('watch'); });
+  $('m-appl').addEventListener('click', function () { setMode('appliance'); });
   $('gear').addEventListener('click', function () { $('set').classList.add('on'); });
   $('close').addEventListener('click', function () { $('set').classList.remove('on'); });
 
