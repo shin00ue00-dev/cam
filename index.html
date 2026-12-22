@@ -79,6 +79,7 @@
     <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://script.google.com/macros/s/.../exec?key=...">
     <button id="save" type="button">保存</button>
     <button id="close" type="button" class="sub">閉じる</button>
+    <div style="margin-top:12px"><button id="ping" type="button" class="sub">通信テスト</button></div>
     <div id="saved" style="margin-top:10px;color:#9ab"></div>
     <div class="note">
       映像の1コマを取り込むだけなので、シャッター音は鳴りません。撮影を禁止している店では、使えません。<br>
@@ -183,6 +184,32 @@
     } catch (e) {
       $('saved').textContent = 'URLが正しくありません。LINEの「画面」で返るURLを、そのまま貼り付けてください。';
     }
+  });
+
+  // 通信テスト: 小さい送信と、約600KBの送信の時間を測る
+  function pingOnce(pad) {
+    var t0 = Date.now();
+    return fetch(execUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ cam: 1, key: key, ping: 1, pad: pad })
+    }).then(function (r) { return r.json(); }).then(function () {
+      return (Date.now() - t0) / 1000;
+    });
+  }
+  $('ping').addEventListener('click', function () {
+    if (!execUrl || !key) { $('saved').textContent = '先にURLを保存してください。'; return; }
+    $('saved').textContent = '測定中です...';
+    var small, big;
+    pingOnce('').then(function (a) {
+      small = a;
+      return pingOnce(new Array(600001).join('x'));
+    }).then(function (b) {
+      big = b;
+      $('saved').textContent = '小さい送信: ' + small.toFixed(1) + '秒 / 約600KBの送信: ' + big.toFixed(1) + '秒';
+    }).catch(function () {
+      $('saved').textContent = '測定に失敗しました。GAS側の変更をデプロイしたか確認してください。';
+    });
   });
 
   $('startBtn').addEventListener('click', function () {
